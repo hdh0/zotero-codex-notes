@@ -57,6 +57,9 @@ async function status() {
   tell(
     [
       "自动生成　" + scopes[q.mode],
+      "提示词　" +
+        (q.custom.enabled ? "自定义 Markdown（" + q.custom.text.length + " 字符）" : "内置模板"),
+      "网页检索　" + (q.custom.web ? "开启" : "关闭"),
       "队列　" + q.queue.size + " 篇（含等待 PDF 的条目）",
       current ? (current.state || "检查中") + "　" + (current.title || current.key) : "",
       "\n" + cli + "\n",
@@ -120,7 +123,13 @@ function registerMenus(id) {
       ),
     ),
     sep(),
-    entry("设置研究方向…", configureFocus),
+    entry("自定义提示词…", () => openPromptEditor(jobs)),
+    entry(
+      "导出所选笔记为 Markdown…",
+      () => exportMarkdown(selected()),
+      (c) => c.setEnabled(selected().length === 1 && selected()[0].isNote()),
+    ),
+    entry("设置研究方向…", configureFocus, (c) => c.setEnabled(!jobs.custom.enabled)),
     entry("指定 Codex 程序…", chooseCLI),
   ];
   register("paper-notes-tools", "main/menubar/tools", [
@@ -136,6 +145,11 @@ function registerMenus(id) {
     },
   ]);
   register("paper-notes-item", "main/library/item", [
+    entry(
+      "导出为 Markdown…",
+      () => exportMarkdown(selected()),
+      (c) => c.setVisible(selected().length === 1 && selected()[0].isNote()),
+    ),
     entry("用 Codex 生成论文笔记", manual, (c) => {
       c.setVisible(
         selected().some(
@@ -155,6 +169,7 @@ async function startup({ id }) {
   jobs.start();
 }
 function shutdown(_data, reason) {
+  closePromptEditor();
   if (jobs) jobs.stop(reason !== APP_SHUTDOWN);
   for (const handle of menuHandles.splice(0)) Zotero.MenuManager.unregisterMenu(handle);
 }

@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-SCRIPTS = ("core.js", "cli.js", "jobs.js", "main.js")
+SCRIPTS = ("core.js", "markdown.js", "cli.js", "jobs.js", "settings.js", "main.js")
 MANIFEST = json.loads((SRC / "manifest.json").read_text(encoding="utf-8"))
 ZOTERO = MANIFEST["applications"]["zotero"]
 VERSION = MANIFEST["version"]

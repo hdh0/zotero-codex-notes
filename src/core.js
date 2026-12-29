@@ -47,6 +47,7 @@ var PaperNotesCore = (() => {
   const link = (url, label) =>
     '<a href="' + escape(url) + '" rel="noopener noreferrer nofollow">' + escape(label) + "</a>";
   function complete(html) {
+    if (String(html).includes("<!--codex-paper-notes:markdown-->")) return true;
     const t = String(html)
       .replace(/<[^>]*>/g, " ")
       .replace(/&nbsp;|\s+/g, "");

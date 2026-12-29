@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Codex 论文笔记",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "通过本机 Codex CLI 将 Zotero 中的论文整理成带 PDF 页码链接的中文阅读笔记。",
   "author": "hdh0 and contributors",
   "homepage_url": "https://github.com/hdh0/zotero-codex-notes",

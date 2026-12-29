@@ -60,7 +60,7 @@ startup = async (data) => {
       }
       let calls = 0;
       const realGenerate = NotesCLI.generate;
-      NotesCLI.generate = async (path, input, alive) => {
+      NotesCLI.generate = async (path, input, alive, options) => {
         ++calls;
         if (!alive() || !input.includes("[[P2]]") || !input.includes("42 red circles"))
           throw Error("Source pages not recovered");
@@ -68,6 +68,7 @@ startup = async (data) => {
           path,
           input + " 原文传输 sample block ".repeat(8000) + "完整性测试",
           alive,
+          options,
         );
       };
       const before = Date.now();
@@ -134,6 +135,47 @@ startup = async (data) => {
       jobs.enqueue(other, true);
       for (let t = 0; t < 25 && other.getNotes().length < 2; t++) await delay(250);
       log.retried = other.getNotes().length === 2 && short.getNote().includes("保留这条个人备注");
+      const editor = openPromptEditor(jobs);
+      const area = editor.querySelector("#paper-notes-instructions");
+      const instruction = "### 1. 样例\n### 2. 结果\n测试要求：在180字以内，末尾为 ## 一句话锐评";
+      area.value = instruction;
+      area.dispatchEvent(new win.Event("input"));
+      editor.querySelector("#paper-notes-web").checked = true;
+      editor.querySelector("#paper-notes-save").click();
+      await delay(220);
+      const editor2 = openPromptEditor(jobs);
+      log.editor =
+        jobs.custom.enabled &&
+        jobs.custom.web &&
+        editor2.querySelector("#paper-notes-instructions").value === instruction;
+      closePromptEditor();
+      const review = new Zotero.Item("journalArticle");
+      review.libraryID = Zotero.Libraries.userLibraryID;
+      review.setField("title", "Custom Markdown test");
+      await review.saveTx();
+      const att = await Zotero.Attachments.importFromFile({
+        file: PathUtils.join(dir, "sample.pdf"),
+        parentItemID: review.id,
+        contentType: "application/pdf",
+      });
+      jobs.enqueue(review, true);
+      for (let k = 0; k < 48 && !review.getNotes().length; k++) await delay(250);
+      if (!review.getNotes().length)
+        throw Error("Custom note generation failed: " + JSON.stringify(log.events));
+      const output = (await Zotero.Items.getAsync(review.getNotes()[0])).getNote();
+      log.custom =
+        output.includes("https://example.org/paper") &&
+        output.includes(att.key + "?page=2") &&
+        output.includes("<strong>发现</strong>") &&
+        output.includes("<h2>一句话锐评</h2>");
+      const md = asMarkdown(output);
+      log.markdown =
+        md.includes("## 一句话锐评") &&
+        md.includes("- **发现**") &&
+        md.includes("[文章](https://example.org/paper)") &&
+        md.trim().endsWith("这里是测试。");
+      if (!log.markdown || !log.editor || !log.custom)
+        throw Error(JSON.stringify({ md, editor: log.editor, custom: log.custom }));
       log.step = "done";
     } catch (e) {
       log.error = e.message + " " + e.stack;

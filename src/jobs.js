@@ -20,6 +20,51 @@ var NoteQueue = class {
   get focus() {
     return this.get("focus", "根据论文所属领域，优先分析核心贡献、关键对照和可复现性。");
   }
+  get custom() {
+    const data = JSON.parse(this.get("customPrompt", "{}"));
+    const text = NoteMarkdown.instructions(data.text);
+    return {
+      text,
+      enabled: !!text && data.enabled === true,
+      web: !!text && data.enabled === true && data.web === true,
+    };
+  }
+  async compose(j, meta, source, key) {
+    const executable = this.get("executable", ""),
+      live = () => this.alive(j),
+      options = this.custom;
+    if (!options.enabled) {
+      j.state = "Codex 生成中";
+      const out = await NotesCLI.generate(
+        executable,
+        PaperNotesCore.prompt(meta, source, this.focus),
+        live,
+      );
+      return PaperNotesCore.render(out, meta, key, source);
+    }
+    let correction = null;
+    for (let pass = 0; pass < 2; pass++) {
+      if (!live()) throw Error("已取消");
+      j.state = correction
+        ? "校对 Markdown"
+        : options.web
+          ? "Codex 联网核实中"
+          : "Codex 自定义笔记";
+      const input = NoteMarkdown.prompt(meta, source, options, correction);
+      const out = await NotesCLI.generate(executable, input, live, {
+        schema: NoteMarkdown.schema,
+        web: options.web && !correction,
+      });
+      if (!live()) throw Error("已取消");
+      if (out.key !== meta.key) throw Error("条目键不匹配");
+      try {
+        return NoteMarkdown.render(out, meta, key, source, options, correction?.previous).html;
+      } catch (e) {
+        if (pass || typeof out.markdown !== "string" || out.markdown.length > 32000) throw e;
+        correction = { previous: out, reason: e.message };
+      }
+    }
+  }
   saveQueue() {
     this.set(
       "pending",
@@ -258,11 +303,8 @@ var NoteQueue = class {
       publication: item.getField("publicationTitle", false, true),
       DOI: item.getField("DOI"),
     };
-    const input = PaperNotesCore.prompt(meta, source, this.focus);
-    j.state = "Codex 生成中";
-    const out = await NotesCLI.generate(this.get("executable", ""), input, () => this.alive(j));
+    const noteHTML = await this.compose(j, meta, source, chosen.a.key);
     if (!this.alive(j)) return;
-    const noteHTML = PaperNotesCore.render(out, meta, chosen.a.key, source);
     const stat = await IOUtils.stat(chosen.path);
     if (stat.size !== chosen.stat.size || stat.lastModified !== chosen.stat.lastModified)
       throw Error("附件已更新，请重新生成");

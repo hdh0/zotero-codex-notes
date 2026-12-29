@@ -74,10 +74,10 @@ def run(root, app, node):
         report.get("step") == "done"
         and len(report.get("menus", [])) == 2
         and report.get("menuLabel") == "Codex 论文笔记"
-        and len(report.get("actions", [])) == 7
+        and len(report.get("actions", [])) == 9
         and report["calls"] == report["afterRepeat"] == report["generated"] == 1
         and all(report[k] for k in ("retried", "failedSafely", "paused", "unmatchedSkipped",
-                                    "escaped", "pageLink", "child"))
+                                    "escaped", "pageLink", "child", "custom", "editor", "markdown"))
     )
     if not passed:
         raise RuntimeError(f"Test failed at {report.get('step')}: {report.get('error', report.get('events'))}")

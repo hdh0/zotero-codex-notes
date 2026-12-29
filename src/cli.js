@@ -60,7 +60,7 @@ function createNotesCLI(Subprocess) {
     } catch {}
     throw Error("找不到 Codex CLI，请在工具菜单指定 codex.exe");
   }
-  function args(schema, output) {
+  function args(schema, output, web) {
     return [
       "exec",
       "--ephemeral",
@@ -81,7 +81,8 @@ function createNotesCLI(Subprocess) {
       "--disable",
       "multi_agent_v2",
       "-c",
-      'web_search="disabled"',
+      web ? 'web_search="live"' : 'web_search="disabled"',
+      ...(web ? ["--json"] : []),
       "-c",
       'model_reasoning_effort="medium"',
       "--color",
@@ -93,17 +94,47 @@ function createNotesCLI(Subprocess) {
       "-",
     ];
   }
-  async function readPipe(pipe, keep) {
+  async function readPipe(pipe, keep, events) {
+    let pending = "";
+    function inspect(line) {
+      try {
+        const ev = JSON.parse(line);
+        if (
+          ev.type === "item.completed" &&
+          ev.item?.type === "web_search" &&
+          ev.item?.status !== "failed"
+        )
+          events.searched = true;
+      } catch {}
+    }
     let tail = "";
     const decoder = new TextDecoder();
     for (;;) {
       const data = await pipe.read();
       if (!data.byteLength) break;
-      if (keep) tail = (tail + decoder.decode(data, { stream: true })).slice(-1900);
+      if (keep || events) {
+        const decoded = decoder.decode(data, { stream: true });
+        if (keep) tail = (tail + decoded).slice(-1900);
+        if (events) {
+          const lines = (pending + decoded).split("\n");
+          pending = lines.pop().slice(-200000);
+          for (const line of lines) inspect(line);
+        }
+      }
     }
+    if (events && pending) inspect(pending);
     return tail;
   }
-  async function child(command, argv, cwd, input, timeout, alive, keepOutput = false) {
+  async function child(
+    command,
+    argv,
+    cwd,
+    input,
+    timeout,
+    alive,
+    keepOutput = false,
+    events = null,
+  ) {
     if (!alive()) throw Error("已取消");
     let proc;
     try {
@@ -134,7 +165,7 @@ function createNotesCLI(Subprocess) {
       };
       const [info, out, err] = await Promise.all([
         proc.wait(),
-        readPipe(proc.stdout, keepOutput),
+        readPipe(proc.stdout, keepOutput, events),
         readPipe(proc.stderr, true),
         write(),
       ]);
@@ -162,7 +193,7 @@ function createNotesCLI(Subprocess) {
     if (!/codex/i.test(out)) throw Error("该程序未返回 Codex 版本号");
     return out + "\n" + path;
   }
-  async function generate(value, input, alive) {
+  async function generate(value, input, alive, options = {}) {
     const path = await resolve(value);
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
       v.toString(16).padStart(2, "0"),
@@ -172,8 +203,20 @@ function createNotesCLI(Subprocess) {
     const schema = PathUtils.join(dir, "schema.json"),
       output = PathUtils.join(dir, "note.json");
     try {
-      await IOUtils.writeUTF8(schema, JSON.stringify(PaperNotesCore.schema));
-      await child(path, args(schema, output), dir, input, 480000, alive);
+      await IOUtils.writeUTF8(schema, JSON.stringify(options.schema || PaperNotesCore.schema));
+      const events = options.web ? { searched: false } : null;
+      await child(
+        path,
+        args(schema, output, options.web),
+        dir,
+        input,
+        480000,
+        alive,
+        false,
+        events,
+      );
+      if (events && !events.searched)
+        throw Error("未检测到 CLI 完成网页检索，已停止写入。请检查联网权限或关闭检索后重试");
       try {
         if ((await IOUtils.stat(output)).size > 90000) throw Error();
         return JSON.parse((await IOUtils.readUTF8(output)).replace(/^\uFEFF/, ""));
