@@ -1,0 +1,67 @@
+name: Build and publish Zotero extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize version allocation. Keep pending pushes instead of replacing them.
+concurrency:
+  group: zotero-xpi-releases
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the triggering commit and all version tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test note generation and packaging
+        run: |
+          node tests/check.cjs
+          python3 -m unittest discover -s tests -v
+
+      - name: Build the XPI and matching update feed
+        id: package
+        run: python3 build.py --release --github-output "$GITHUB_OUTPUT"
+
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.package.outputs.tag }}
+          XPI: ${{ steps.package.outputs.asset }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            test "$(git rev-list -n 1 "$TAG")" = "$GITHUB_SHA"
+          fi
+
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" == false ]]; then
+              echo "$TAG was already published for this commit. Keeping the original assets."
+              exit 0
+            fi
+            # Recover an interrupted upload without modifying a published release.
+            target=$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)
+            test "$target" = "$GITHUB_SHA"
+            gh release upload "$TAG" "$XPI" dist/updates.json --clobber
+            gh release edit "$TAG" --draft=false --latest
+          else
+            gh release create "$TAG" "$XPI" dist/updates.json \
+              --target "$GITHUB_SHA" --latest \
+              --title "Codex 论文笔记 $TAG" --notes-file docs/release.md
+          fi
+          gh release view "$TAG" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

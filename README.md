@@ -1,5 +1,7 @@
 # Zotero Codex Notes
 
+[![Build and release](https://github.com/hdh0/zotero-codex-notes/actions/workflows/release.yml/badge.svg)](https://github.com/hdh0/zotero-codex-notes/actions/workflows/release.yml)
+
 用本机 **Codex CLI** 为 Zotero 10 里的论文生成带原文页码链接的中文子笔记。保存论文后，插件会等待 PDF 下载完成，生成的笔记与 PDF 并列显示在论文条目下。
 
 [下载 XPI 安装包](https://github.com/hdh0/zotero-codex-notes/releases/latest) · [使用说明](docs/usage.md) · [开发与测试](CONTRIBUTING.md) · [MIT License](LICENSE)
@@ -31,6 +33,10 @@
 - **批量补写**　选中多篇论文后从右键菜单操作。队列逐篇处理，已有完整子笔记的论文会跳过，短评会保留。
 - **自定义研究方向**　在工具菜单设置关注的任务或方法，复现建议会结合相关背景。
 - **原文不足时停止**　缺少 PDF 或文字太少时，请先补齐附件或做 OCR。超长论文按页节选并在笔记中标明。
+
+## 版本更新
+
+每次推送到 `main` 都会在测试通过后自动发布新版。[最新 Release](https://github.com/hdh0/zotero-codex-notes/releases/latest) 提供 XPI 和 Zotero 更新清单。早期本地试用版需要手动安装一次公开版，之后可以通过 Zotero 的插件更新功能获取新版。
 
 ## 兼容性和测试
 

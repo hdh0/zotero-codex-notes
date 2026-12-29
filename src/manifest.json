@@ -9,7 +9,7 @@
   "applications": {
     "zotero": {
       "id": "paper-notes@codex.local",
-      "update_url": "https://raw.githubusercontent.com/hdh0/zotero-codex-notes/main/updates.json",
+      "update_url": "https://github.com/hdh0/zotero-codex-notes/releases/latest/download/updates.json",
       "strict_min_version": "10.0",
       "strict_max_version": "10.*"
     }
