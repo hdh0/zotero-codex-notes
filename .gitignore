@@ -1,0 +1,32 @@
+# Generated packages and test state
+/dist/
+/smoke-*/
+/tests/smoke-*/
+__pycache__/
+*.py[cod]
+*.xpi
+*.log
+.venv/
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Local data
+*.pdf
+*.caj
+*.sqlite*
+*.db
+*.pem
+*.key
+/auth.json
+/notes/
+/storage/
+/profile/
+/testdata/
+/work/
+/outputs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
